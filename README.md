@@ -1,20 +1,21 @@
 # cnfx-can
 
-Small CAN transport library for CNFX robots. It contains **no application
-message definitions**: each module repository owns its `CAN_STRUCT` messages
-and its own node/channel semantics.
+Petite bibliothèque de transport CAN pour les robots CNFX. Elle ne contient
+**aucune définition de message applicatif**. Chaque dépôt de module possède ses
+messages `CAN_STRUCT` et sa propre sémantique de nœud et de canal.
 
-The controller is a simple `(CAN id -> function pointer)` table. A module
-registers the IDs it handles; the core never needs to know the messages.
+Le contrôleur est une simple table `(identifiant CAN -> pointeur de fonction)`.
+Un module enregistre les identifiants qu'il traite. Le contrôleur n'a jamais
+besoin de connaître les messages.
 
-`make_id(library, message)` builds the ID. The `CAN_STRUCT` macro checks that the
-result fits 11 bits, that the struct is at most 8 bytes and that it is trivially
-copyable.
+`make_id(library, message)` construit l'identifiant. La macro `CAN_STRUCT`
+vérifie que le résultat tient sur 11 bits, que la structure fait au plus 8 octets
+et qu'elle est trivialement copiable.
 
-## Defining messages
+## Définir des messages
 
-Messages are defined in module repositories, not in this repository. A module
-header looks like this:
+Les messages sont définis dans les dépôts de modules, pas dans celui-ci. Voici
+un exemple d'en-tête de module.
 
 ```cpp
 #include <cnfx_can/can_struct.h>
@@ -25,9 +26,9 @@ CAN_STRUCT(t_my_message, cnfx::can::make_id(2, 0),
 );
 ```
 
-`CAN_STRUCT` is the only message-related code in this repository.
+`CAN_STRUCT` est le seul code lié aux messages dans ce dépôt.
 
-## Controller API
+## API du contrôleur
 
 ```cpp
 namespace cnfx { namespace can {
@@ -55,73 +56,81 @@ class CanController {
 }}
 ```
 
-- `register_handler(id, fn)` installs or replaces a raw frame handler.
-  Up to 8 handlers are supported.
-- `register_handler<Msg>(fn)` is the typed version: the core checks the frame
-  length, copies it into `Msg` and calls `fn(const Msg&)`. The module callback
-  never sees a frame or does `memcpy`.
-- `poll()` drains the hardware receive queue and calls the matching handler.
-  Unknown IDs, RTR frames and frames with more than 8 bytes are ignored.
-- `send(msg)` copies the struct into a frame using `Msg::ID`.
-- `begin()` returns `false` if the peripheral cannot be started. It does not
-  print anything.
+- `register_handler(id, fn)` installe ou remplace un gestionnaire de trame brute.
+  Huit gestionnaires sont disponibles au maximum.
+- `register_handler<Msg>(fn)` est la version typée. Le contrôleur vérifie la
+  longueur de la trame, la copie dans `Msg`, puis appelle `fn(const Msg&)`. Le
+  module ne voit jamais de trame et ne fait pas de `memcpy`.
+- `poll()` vide la file de réception matérielle et appelle le gestionnaire
+  correspondant. Les identifiants inconnus, les trames RTR et les trames de plus
+  de 8 octets sont ignorés.
+- `send(msg)` copie la structure dans une trame avec `Msg::ID`.
+- `begin()` renvoie `false` si le périphérique ne peut pas démarrer. Aucun
+  message n'est affiché.
 
-The length check and `memcpy` live once in `TypedHandler<Msg>` in the CAN core;
-modules only register typed callbacks.
+La vérification de longueur et le `memcpy` se trouvent une seule fois dans
+`TypedHandler<Msg>`, du côté de `cnfx-can`. Les modules enregistrent seulement
+des fonctions de rappel typées.
 
-## Node ID
+## Adresse de nœud
 
-`read_node_id(sel0, sel1, sel2)` reads three `INPUT_PULLUP` pins. A jumper to
-GND sets a bit, so no jumpers means node 0. Define `CNFX_NODE_ID` to override
-the pins (useful on boards without SEL jumpers).
+`read_node_id(sel0, sel1, sel2)` lit trois broches en `INPUT_PULLUP`. Un cavalier
+vers GND met un bit à 1, donc l'absence de cavalier donne le nœud 0. Définissez
+`CNFX_NODE_ID` pour remplacer les broches (utile sur les cartes sans cavaliers
+SEL).
 
-## CAN ID allocation
+## Allocation des identifiants CAN
 
-`make_id(library, message)` splits the 11-bit standard identifier into two
-fields:
+`make_id(library, message)` construit l'identifiant à partir de deux champs.
 
-| Bits | Field | Width |
+| Bits | Champ | Largeur |
 | --- | --- | --- |
-| 10..6 | library | 5 bits (0..31) |
+| 10..6 | bibliothèque | 5 bits (0..31) |
 | 5..0 | message | 6 bits (0..63) |
 
-Each library ID has 64 message IDs (0..63).
+Chaque bibliothèque dispose de 64 identifiants de message (0..63).
 
-| CAN IDs | Library IDs | Owner | Purpose |
+| Identifiants CAN | Identifiants de bibliothèque | Propriétaire | Usage |
 | --- | --- | --- | --- |
-| `0x000`-`0x5FF` | 0..23 | Valrobotik | Valrobotik modules |
-| `0x600`-`0x7FF` | 24..31 | Contestants | team-defined messages |
+| `0x000`-`0x5FF` | 0..23 | Valrobotik | Modules Valrobotik |
+| `0x600`-`0x7FF` | 24..31 | Équipes | Messages définis par les équipes |
 
-### Library assignments
+### Affectation des bibliothèques
 
-| Library | ID range | Module | Public messages |
+| Bibliothèque | Plage d'identifiants | Module | Messages publics |
 | --- | --- | --- | --- |
-| 0 | `0x000`-`0x03F` | Valrobotik reserved | reserved |
-| 1 | `0x040`-`0x07F` | `cnfx-motor-lib` motion | 0 = motor command |
-| 2 | `0x080`-`0x0BF` | `cnfx-line-sensor` | 0 = line state (reserved) |
-| 3..23 | `0x0C0`-`0x5FF` | Valrobotik reserved | reserved for Valrobotik modules |
-| 24..31 | `0x600`-`0x7FF` | contestants | all 64 message IDs per library |
+| 0 | `0x000`-`0x03F` | Réservé à Valrobotik | réservé |
+| 1 | `0x040`-`0x07F` | `cnfx-motor-lib` mouvement | 0 = commande moteur |
+| 2 | `0x080`-`0x0BF` | `cnfx-line-sensor` | 0 = état de ligne (réservé) |
+| 3..23 | `0x0C0`-`0x5FF` | Réservé à Valrobotik | réservé aux modules Valrobotik |
+| 24..31 | `0x600`-`0x7FF` | Équipes | 64 identifiants de message |
 
-## Platforms
+## Plateformes
 
-- **STM32**: `STM32_CAN` on CAN1 (PA11/PA12), 500 kbit/s. The project needs
-  `build_flags = -DHAL_CAN_MODULE_ENABLED` and `pazi88/STM32_CAN@^1.2.2`.
-- **ESP32**: TWAI, `begin(rx_pin, tx_pin)`, 500 kbit/s.
+- Sur STM32, `STM32_CAN` utilise CAN1 (PA11/PA12) à 500 kbit/s. Le projet a
+  besoin de `build_flags = -DHAL_CAN_MODULE_ENABLED` et de
+  `pazi88/STM32_CAN@^1.2.2`.
+- Sur ESP32, TWAI utilise `begin(rx_pin, tx_pin)` à 500 kbit/s.
 
-## Import
+Seul le CAN classique est pris en charge, avec 8 octets de données, sans CAN-FD
+ni API 29 bits.
+
+## Importation
 
 ```ini
 lib_deps =
 	https://github.com/Valrobotik/cnfx-can.git
 ```
 
-For local development in this workspace the `cnfx-motor-lib` projects use
-`symlink://../../../cnfx-can`.
+Pour le développement local dans cet espace de travail, les projets
+`cnfx-motor-lib` utilisent `symlink://../../../cnfx-can`.
 
-## Adding a module
+## Ajouter un module
 
-1. Pick a library ID from the allocation table above. Valrobotik modules use
-   0..23; contestants use 24..31.
-2. In the new module repository, define `CAN_STRUCT` messages.
-3. Register handlers in the module firmware with `register_handler`.
-4. Send with `can.send(msg)`.
+1. Choisissez un identifiant de bibliothèque dans le tableau d'allocation
+   ci-dessus. Les modules Valrobotik utilisent 0..23. Les équipes utilisent
+   24..31.
+2. Dans le nouveau dépôt de module, définissez les messages `CAN_STRUCT`.
+3. Enregistrez les gestionnaires dans le firmware du module avec
+   `register_handler`.
+4. Envoyez avec `can.send(msg)`.
