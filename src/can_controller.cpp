@@ -133,9 +133,13 @@ void CanController::check_bus_state() {
     if (!bus_off_active_) {
       ++bus_off_count_;
       bus_off_active_ = true;
+      twai_initiate_recovery();
     }
-    twai_initiate_recovery();
-  } else {
+  } else if (bus_off_active_ && status.state == TWAI_STATE_STOPPED) {
+    if (twai_start() == ESP_OK) {
+      bus_off_active_ = false;
+    }
+  } else if (status.state == TWAI_STATE_RUNNING) {
     bus_off_active_ = false;
   }
 }
