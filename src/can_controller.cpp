@@ -36,6 +36,10 @@ bool CanController::send(uint32_t id, const void *data, uint8_t len) {
 }
 
 void CanController::poll() {
+#if defined(ARDUINO_ARCH_ESP32)
+  check_bus_state();
+#endif
+
   can_frame_t frame;
 
   while (receive_frame(&frame)) {
@@ -98,6 +102,31 @@ bool CanController::begin(gpio_num_t rx_pin, gpio_num_t tx_pin) {
     return false;
   }
   return true;
+}
+
+void CanController::check_bus_state() {
+  twai_status_info_t status = {};
+  if (twai_get_status_info(&status) != ESP_OK) {
+    return;
+  }
+
+  tx_error_count_ = status.tx_error_counter;
+  rx_error_count_ = status.rx_error_counter;
+  tx_failed_count_ = status.tx_failed_count;
+  rx_missed_count_ = status.rx_missed_count;
+  rx_overrun_count_ = status.rx_overrun_count;
+  arb_lost_count_ = status.arb_lost_count;
+  bus_error_count_ = status.bus_error_count;
+
+  if (status.state == TWAI_STATE_BUS_OFF) {
+    if (!bus_off_active_) {
+      ++bus_off_count_;
+      bus_off_active_ = true;
+    }
+    twai_initiate_recovery();
+  } else {
+    bus_off_active_ = false;
+  }
 }
 
 bool CanController::send_frame(const can_frame_t &frame) {

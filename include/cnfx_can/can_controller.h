@@ -65,6 +65,15 @@ class CanController {
 
   void poll();
 
+  uint32_t bus_off_count() const { return bus_off_count_; }
+  uint32_t tx_error_count() const { return tx_error_count_; }
+  uint32_t rx_error_count() const { return rx_error_count_; }
+  uint32_t tx_failed_count() const { return tx_failed_count_; }
+  uint32_t rx_missed_count() const { return rx_missed_count_; }
+  uint32_t rx_overrun_count() const { return rx_overrun_count_; }
+  uint32_t arb_lost_count() const { return arb_lost_count_; }
+  uint32_t bus_error_count() const { return bus_error_count_; }
+
  private:
   struct HandlerEntry {
     uint32_t id;
@@ -75,10 +84,22 @@ class CanController {
   HandlerEntry handlers_[MAX_HANDLERS];
   uint8_t handler_count_ = 0;
 
+  uint32_t bus_off_count_ = 0;
+  uint32_t tx_error_count_ = 0;
+  uint32_t rx_error_count_ = 0;
+  uint32_t tx_failed_count_ = 0;
+  uint32_t rx_missed_count_ = 0;
+  uint32_t rx_overrun_count_ = 0;
+  uint32_t arb_lost_count_ = 0;
+  uint32_t bus_error_count_ = 0;
+
   bool send_frame(const can_frame_t& frame);
   bool receive_frame(can_frame_t* frame);
 
-#if defined(ARDUINO_ARCH_STM32)
+#if defined(ARDUINO_ARCH_ESP32)
+  void check_bus_state();
+  bool bus_off_active_ = false;
+#elif defined(ARDUINO_ARCH_STM32)
   STM32_CAN m_can{CAN1, DEF};
 #endif
 };

@@ -63,7 +63,11 @@ class CanController {
   module ne voit jamais de trame et ne fait pas de `memcpy`.
 - `poll()` vide la file de réception matérielle et appelle le gestionnaire
   correspondant. Les identifiants inconnus, les trames RTR et les trames de plus
-  de 8 octets sont ignorés.
+  de 8 octets sont ignorés. Sur ESP32, il vérifie aussi l’état TWAI et déclenche
+  `twai_initiate_recovery()` après un bus-off. Les compteurs
+  `bus_off_count()`, `tx_error_count()`, `rx_error_count()`,
+  `tx_failed_count()`, `rx_missed_count()`, `rx_overrun_count()`,
+  `arb_lost_count()` et `bus_error_count()` sont exposés.
 - `send(msg)` copie la structure dans une trame avec `Msg::ID`.
 - `begin()` renvoie `false` si le périphérique ne peut pas démarrer. Aucun
   message n'est affiché.
