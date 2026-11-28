@@ -6,7 +6,6 @@ namespace cnfx {
 namespace can {
 
 uint8_t read_node_id(uint32_t sel0, uint32_t sel1, uint32_t sel2) {
-  return 1;
 #ifdef CNFX_NODE_ID
   (void)sel0;
   (void)sel1;
