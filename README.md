@@ -75,13 +75,38 @@ modules only register typed callbacks.
 GND sets a bit, so no jumpers means node 0. Define `CNFX_NODE_ID` to override
 the pins (useful on boards without SEL jumpers).
 
+## CAN ID allocation
+
+`make_id(library, message)` splits the 11-bit standard identifier into two
+fields:
+
+| Bits | Field | Width |
+| --- | --- | --- |
+| 10..6 | library | 5 bits (0..31) |
+| 5..0 | message | 6 bits (0..63) |
+
+Each library ID has 64 message IDs (0..63).
+
+| CAN IDs | Library IDs | Owner | Purpose |
+| --- | --- | --- | --- |
+| `0x000`-`0x5FF` | 0..23 | Valrobotik | Valrobotik modules |
+| `0x600`-`0x7FF` | 24..31 | Contestants | team-defined messages |
+
+### Library assignments
+
+| Library | ID range | Module | Public messages |
+| --- | --- | --- | --- |
+| 0 | `0x000`-`0x03F` | Valrobotik reserved | reserved |
+| 1 | `0x040`-`0x07F` | `cnfx-motor-lib` motion | 0 = motor command |
+| 2 | `0x080`-`0x0BF` | `cnfx-line-sensor` | 0 = line state (reserved) |
+| 3..23 | `0x0C0`-`0x5FF` | Valrobotik reserved | reserved for Valrobotik modules |
+| 24..31 | `0x600`-`0x7FF` | contestants | all 64 message IDs per library |
+
 ## Platforms
 
 - **STM32**: `STM32_CAN` on CAN1 (PA11/PA12), 500 kbit/s. The project needs
   `build_flags = -DHAL_CAN_MODULE_ENABLED` and `pazi88/STM32_CAN@^1.2.2`.
 - **ESP32**: TWAI, `begin(rx_pin, tx_pin)`, 500 kbit/s.
-
-Only classic CAN is supported: 8 data bytes, no CAN-FD, no 29-bit API.
 
 ## Import
 
@@ -90,12 +115,13 @@ lib_deps =
 	https://github.com/Valrobotik/cnfx-can.git
 ```
 
-For local development in this workspace the dc-drv projects use
+For local development in this workspace the `cnfx-motor-lib` projects use
 `symlink://../../../cnfx-can`.
 
 ## Adding a module
 
-1. Pick a library ID (or use the shared `MOTION = 1` block).
+1. Pick a library ID from the allocation table above. Valrobotik modules use
+   0..23; contestants use 24..31.
 2. In the new module repository, define `CAN_STRUCT` messages.
 3. Register handlers in the module firmware with `register_handler`.
 4. Send with `can.send(msg)`.
