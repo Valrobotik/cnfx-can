@@ -4,9 +4,10 @@ Petite bibliothèque de transport CAN pour les robots CNFX. Elle ne contient
 **aucune définition de message applicatif**. Chaque dépôt de module possède ses
 messages `CAN_STRUCT` et sa propre sémantique de nœud et de canal.
 
-Le contrôleur est une simple table `(identifiant CAN -> pointeur de fonction)`.
-Un module enregistre les identifiants qu'il traite. Le contrôleur n'a jamais
-besoin de connaître les messages.
+Le contrôleur stocke des entrées composées d'un identifiant CAN, d'un contexte,
+d'un handler et d'une fonction d'appel typée. Un module enregistre les
+identifiants qu'il traite. Le contrôleur n'a jamais besoin de connaître les
+messages.
 
 `make_id(library, message)` construit l'identifiant. La macro `CAN_STRUCT`
 vérifie que le résultat tient sur 11 bits, que la structure fait au plus 8 octets
@@ -43,38 +44,46 @@ class CanController {
 
   bool register_handler(uint32_t id, can_handler_t handler);
 
-  template <typename Msg>
-  bool register_handler(void (*handler)(const Msg&));
+  template <typename Message>
+  bool register_handler(void (*handler)(const Message&));
+
+  template <typename Message, typename Context>
+  bool register_handler(Context* context,
+                        void (*handler)(Context*, const Message&));
 
   bool send(uint32_t id, const void* data, uint8_t len);
 
-  template <typename Msg>
-  bool send(const Msg& msg);
+  template <typename Message>
+  bool send(const Message& message);
 
   void poll();
 };
 }}
 ```
 
-- `register_handler(id, fn)` installe ou remplace un gestionnaire de trame brute.
-  Huit gestionnaires sont disponibles au maximum.
-- `register_handler<Msg>(fn)` est la version typée. Le contrôleur vérifie la
-  longueur de la trame, la copie dans `Msg`, puis appelle `fn(const Msg&)`. Le
-  module ne voit jamais de trame et ne fait pas de `memcpy`.
-- `poll()` vide la file de réception matérielle et appelle le gestionnaire
-  correspondant. Les identifiants inconnus, les trames RTR et les trames de plus
-  de 8 octets sont ignorés. Sur ESP32, il vérifie aussi l’état TWAI et déclenche
-  `twai_initiate_recovery()` après un bus-off. Les compteurs
-  `bus_off_count()`, `tx_error_count()`, `rx_error_count()`,
-  `tx_failed_count()`, `rx_missed_count()`, `rx_overrun_count()`,
-  `arb_lost_count()` et `bus_error_count()` sont exposés.
-- `send(msg)` copie la structure dans une trame avec `Msg::ID`.
+- `register_handler(id, fn)` ajoute un gestionnaire de trame brute. 32
+  gestionnaires sont disponibles au maximum. Le même identifiant peut avoir
+  plusieurs gestionnaires.
+- `register_handler<Message>(fn)` est la version typée sans contexte. Le
+  contrôleur vérifie la longueur de la trame, la copie dans `Message`, puis
+  appelle `fn(const Message&)`.
+- `register_handler<Message>(context, fn)` est la version typée avec contexte.
+  Elle permet plusieurs instances du même module, par exemple plusieurs
+  `LineSensor`, chacune recevant son propre pointeur.
+- `poll()` vide la file de réception matérielle et appelle tous les
+  gestionnaires dont l’identifiant correspond. Les identifiants inconnus, les
+  trames RTR et les trames de plus de 8 octets sont ignorés. Sur ESP32, il
+  vérifie aussi l’état TWAI et déclenche `twai_initiate_recovery()` après un
+  bus-off. Les compteurs `bus_off_count()`, `tx_error_count()`,
+  `rx_error_count()`, `tx_failed_count()`, `rx_missed_count()`,
+  `rx_overrun_count()`, `arb_lost_count()` et `bus_error_count()` sont exposés.
+- `send(message)` copie la structure dans une trame avec `Message::ID`.
 - `begin()` renvoie `false` si le périphérique ne peut pas démarrer. Aucun
   message n'est affiché.
 
 La vérification de longueur et le `memcpy` se trouvent une seule fois dans
-`TypedHandler<Msg>`, du côté de `cnfx-can`. Les modules enregistrent seulement
-des fonctions de rappel typées.
+`TypedHandler<Message, Context>`, du côté de `cnfx-can`. Les modules enregistrent
+seulement des fonctions de rappel typées.
 
 ## Adresse de nœud
 
@@ -137,4 +146,4 @@ Pour le développement local dans cet espace de travail, les projets
 2. Dans le nouveau dépôt de module, définissez les messages `CAN_STRUCT`.
 3. Enregistrez les gestionnaires dans le firmware du module avec
    `register_handler`.
-4. Envoyez avec `can.send(msg)`.
+4. Envoyez avec `can.send(message)`.

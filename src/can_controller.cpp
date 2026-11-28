@@ -6,20 +6,30 @@ namespace cnfx {
 namespace can {
 
 bool CanController::register_handler(uint32_t id, can_handler_t handler) {
-  for (uint8_t i = 0; i < handler_count_; ++i) {
-    if (handlers_[i].id == id) {
-      handlers_[i].handler = handler;
-      return true;
-    }
+  if (handler == nullptr) {
+    return false;
+  }
+  return install_handler(id, nullptr,
+                         reinterpret_cast<any_handler_t>(handler),
+                         &RawHandler::call);
+}
+
+bool CanController::install_handler(uint32_t id, void* context,
+                                    any_handler_t handler,
+                                    handler_call_t call) {
+  if (id > 0x7FF || handler == nullptr || call == nullptr) {
+    return false;
   }
 
   if (handler_count_ >= MAX_HANDLERS) {
     return false;
   }
 
-  handlers_[handler_count_].id = id;
-  handlers_[handler_count_].handler = handler;
-  ++handler_count_;
+  HandlerEntry& entry = handlers_[handler_count_++];
+  entry.id = id;
+  entry.context = context;
+  entry.handler = handler;
+  entry.call = call;
   return true;
 }
 
@@ -45,7 +55,8 @@ void CanController::poll() {
   while (receive_frame(&frame)) {
     for (uint8_t i = 0; i < handler_count_; ++i) {
       if (handlers_[i].id == frame.id) {
-        handlers_[i].handler(frame);
+        handlers_[i].call(frame, handlers_[i].context,
+                          handlers_[i].handler);
       }
     }
   }
@@ -61,28 +72,28 @@ bool CanController::begin() {
 }
 
 bool CanController::send_frame(const can_frame_t &frame) {
-  CAN_message_t msg = {};
-  msg.id = frame.id;
-  msg.len = frame.len;
-  msg.flags.remote = false;
-  msg.flags.extended = false;
-  memcpy(msg.buf, frame.data, frame.len);
-  return m_can.write(msg);
+  CAN_message_t message = {};
+  message.id = frame.id;
+  message.len = frame.len;
+  message.flags.remote = false;
+  message.flags.extended = false;
+  memcpy(message.buf, frame.data, frame.len);
+  return m_can.write(message);
 }
 
 bool CanController::receive_frame(can_frame_t *frame) {
-  CAN_message_t msg = {};
+  CAN_message_t message = {};
 
-  if (!m_can.read(msg)) {
+  if (!m_can.read(message)) {
     return false;
   }
-  if (msg.flags.remote || msg.len > 8) {
+  if (message.flags.remote || message.len > 8) {
     return false;
   }
 
-  frame->id = msg.id;
-  frame->len = msg.len;
-  memcpy(frame->data, msg.buf, msg.len);
+  frame->id = message.id;
+  frame->len = message.len;
+  memcpy(frame->data, message.buf, message.len);
   return true;
 }
 
@@ -130,28 +141,28 @@ void CanController::check_bus_state() {
 }
 
 bool CanController::send_frame(const can_frame_t &frame) {
-  twai_message_t msg = {};
-  msg.identifier = frame.id;
-  msg.extd = false;
-  msg.rtr = false;
-  msg.data_length_code = frame.len;
-  memcpy(msg.data, frame.data, frame.len);
-  return twai_transmit(&msg, pdMS_TO_TICKS(0)) == ESP_OK;
+  twai_message_t message = {};
+  message.identifier = frame.id;
+  message.extd = false;
+  message.rtr = false;
+  message.data_length_code = frame.len;
+  memcpy(message.data, frame.data, frame.len);
+  return twai_transmit(&message, pdMS_TO_TICKS(0)) == ESP_OK;
 }
 
 bool CanController::receive_frame(can_frame_t *frame) {
-  twai_message_t msg = {};
+  twai_message_t message = {};
 
-  if (twai_receive(&msg, 0) != ESP_OK) {
+  if (twai_receive(&message, 0) != ESP_OK) {
     return false;
   }
-  if (msg.rtr || msg.data_length_code > 8) {
+  if (message.rtr || message.data_length_code > 8) {
     return false;
   }
 
-  frame->id = msg.identifier;
-  frame->len = msg.data_length_code;
-  memcpy(frame->data, msg.data, msg.data_length_code);
+  frame->id = message.identifier;
+  frame->len = message.data_length_code;
+  memcpy(frame->data, message.data, message.data_length_code);
   return true;
 }
 
