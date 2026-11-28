@@ -5,6 +5,10 @@
   "keywords": "can, canbus, robot, stm32, esp32",
   "frameworks": "arduino",
   "platforms": "*",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Valrobotik/cnfx-can.git"
+  },
   "dependencies": [
     {
       "owner": "pazi88",

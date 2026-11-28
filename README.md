@@ -87,7 +87,7 @@ Only classic CAN is supported: 8 data bytes, no CAN-FD, no 29-bit API.
 
 ```ini
 lib_deps =
-	https://github.com/Galacs/cnfx-can.git
+	https://github.com/Valrobotik/cnfx-can.git
 ```
 
 For local development in this workspace the dc-drv projects use
