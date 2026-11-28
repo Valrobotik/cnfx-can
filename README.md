@@ -101,7 +101,7 @@ Chaque bibliothèque dispose de 64 identifiants de message (0..63).
 | --- | --- | --- | --- |
 | 0 | `0x000`-`0x03F` | Réservé à Valrobotik | réservé |
 | 1 | `0x040`-`0x07F` | `cnfx-motor-lib` mouvement | 0 = commande moteur |
-| 2 | `0x080`-`0x0BF` | `cnfx-line-sensor` | 0 = état de ligne (réservé) |
+| 2 | `0x080`-`0x0BF` | `cnfx-line-sensor-lib` | 0 = valeur brute, 1 = configuration |
 | 3..23 | `0x0C0`-`0x5FF` | Réservé à Valrobotik | réservé aux modules Valrobotik |
 | 24..31 | `0x600`-`0x7FF` | Équipes | 64 identifiants de message |
 
